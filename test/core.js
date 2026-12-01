@@ -2,7 +2,7 @@ import test, { any, is, ok, same } from "tst";
 import { tick, time } from "wait-please";
 import sprae, { start } from '../sprae.js'
 import store from '../store.js'
-import { signal, use } from '../core.js'
+import { signal, use, compile } from '../core.js'
 import h from "hyperf";
 
 const isJessie = globalThis.process?.env?.SPRAE_COMPILER === 'jessie'
@@ -292,6 +292,84 @@ test("core: class reserved word — use cls instead", async () => {
   is(el.className, 'disabled');
 })
 
+test("core: spread reads the state", async () => {
+  // `...list` is a free name, not a property after a dot
+  let el = h`<x :text="[...list, ...more].join('')" :lang="Object.keys({...obj}).join('')"></x>`
+  let state = sprae(el, { list: [1, 2, 3], more: [9], obj: { a: 1, b: 2 } })
+  is(el.textContent, '1239')
+  is(el.lang, 'ab')
+
+  state.list = [4, 5]
+  await tick()
+  is(el.textContent, '459')
+})
+
+test("core: spread in a call, of any iterable", async () => {
+  let el = h`<x :text="Math.max(...list)" :title="[...set].join('')"></x>`
+  let state = sprae(el, { list: [1, 2, 3], set: new Set(['a', 'b']) })
+  is(el.textContent, '3')
+  is(el.title, 'ab')
+
+  state.list = [4, 5]
+  await tick()
+  is(el.textContent, '5')
+})
+
+// The default compiler reads a plain expression without `with`. Whatever it compiles must answer as `with` does:
+// the same value or error, the same state left behind, and, where it completes, the same names read from the state
+// by then (where it throws midway, the names after the throw are read already: that much the fast path cannot keep).
+test("core: an expression compiled without `with` answers as with it", { skip: isJessie }, () => {
+  const run = (make) => {
+    let seen = new Set, v, read, s = store({
+      a: 1, b: 2, s: 'hi', list: [1, 2, 3], set: new Set([4, 5]), obj: { a: 1, in: 2 }, f: (...x) => x.length,
+      'café': 7, 'имя': 'x', yield: 4, async: 5, of: 6, await: 7, arguments: [8], x1: 8, $el: 9, _p: 10, __: 11
+    })
+    try {
+      v = make().call(7, new Proxy(s, { get: (s, k) => (typeof k === 'string' && seen.add(k), s[k]) }))
+      read = [...seen].sort()
+    } catch (e) { v = e.constructor.name }
+    return JSON.stringify([typeof v === 'function' ? v() : v, read, s.a, s.b, s.obj, s.list])
+  }
+  const bad = []
+  for (const expr of [
+    // plain reads
+    'a + b', 'obj.a + list[0]', 'list.length - 1', 's.length + s[0]', 'obj.in + obj . a', 'obj\n  .a', '(a, b)', 'void a',
+    'typeof nope', 'nope', 'this', 'NaN', 'new Date(a).getTime()', "'a' in obj", "a + 'b\\'c:d' + \"e:f\"",
+    '1e3 + 0x10 + .5 + 1_000 + 1e-2', '1.5.toFixed(1)', 'a < b', 'a <= b', 'a >= b', 'a === b', 'a != b', '-a - -b', '+a + +b', '!a', '~a ^ b', 'a % b ** 2',
+    // spread, object keys
+    '[...list, ...set]', 'f(...list, a)', 'Math.max(...set)', '{...obj, b}', "{a: b, 'k': a, [a]: 1, 2: b}", '{ a : b, b }',
+    // names: non-ASCII, words reserved only in places, the compiler's own
+    'café + 1', 'имя', 'yield + async + of + await', 'arguments.length', '__ + x1 + $el + _p',
+    // writes
+    'a = 5', 'a += 5', 'a++', '--a', 'a <<= 2', 'a >>>= 1', 'a **= 2', 'a ||= 9', 'obj.a = 7', 'obj.a++', 'delete obj.a', '[a, b] = [b, a]', 'list.push(a)',
+    // branches: the side not taken is not read
+    'a ? b : nope', 'a?.5:b', 'a && b', 'a || nope', 'a ?? nope', 'obj?.a', 'obj?.["a"]', 'nope?.x', 'nope?.f(a)', 'nope?.[a]', 'f?.(a)',
+    // functions read when called
+    'list.map(x => x + a)', 'list.filter(a => a > 1)', '() => a', 'function () { return a }', '{ f() { g(a) } }', '{ get x() { return a } }',
+    // templates, regex, division, shifts
+    '`${a}`', '/a/.test(s)', 'a / b', 'a << b', 'a >>> 1', 'a & b | 1',
+    // throws
+    'nope.b.c', 'nope.b + a', 'a.b.c(obj)',
+    // not expressions
+    'a b', '(', "'unclosed", 'a ? b', 'class', 'enum'
+  ]) {
+    const own = run(() => compile(expr)), ref = run(() => Function(`with(arguments[0]){return ${expr}}`))
+    if (own !== ref) bad.push(`${expr}: ${own}, with ${ref}`)
+  }
+  is(bad, [])
+})
+
+test("core: a function in an expression reads the state when it is called", async () => {
+  // `count` is the arrow's to read, not the effect's: the effect does not run again on it, and the arrow sees it live
+  let first, runs = 0
+  let el = h`<x :fx="keep(() => count)"></x>`
+  let state = sprae(el, { count: 0, keep(fn) { runs++; first ??= fn } })
+  state.count = 5
+  await tick()
+  is(runs, 1)
+  is(first(), 5)
+})
+
 test("core: style/value/hidden as variable names work", async () => {
   let el = h`<div :style="style" :hidden="hidden"></div>`;
   sprae(el, { style: 'color:red', hidden: true });
@@ -324,7 +402,7 @@ test("core: scope takes a function by name: called with the new scope, fresh sta
 
 test("core: static errors don't break sprae", async () => {
   console.log('---again')
-  let el = h`<y><x :text="0.toFixed(2)"></x><x :text="b"></x></y>`
+  let el = h`<y><x :text="1 +"></x><x :text="b"></x></y>`
   let state = sprae(el, {b:'b'})
   await tick()
   is(el.innerHTML, `<x></x><x>b</x>`)

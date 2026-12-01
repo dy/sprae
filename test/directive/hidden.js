@@ -78,3 +78,17 @@ test('hidden: falsy values', async () => {
   await tick()
   is(el.hidden, false)
 })
+
+test('hidden: a static `hidden` before it, the directives after it still apply', async () => {
+  // :hidden takes the plain `hidden` off, which stands before it in the element's attributes: the scan must keep its place
+  let el = h`<select hidden :hidden="!show" :value="v" :title="t"><option value="a"></option><option value="b"></option></select>`
+  let state = sprae(el, { show: true, v: 'b', t: 'x' })
+  is(el.hidden, false)
+  is(el.value, 'b')
+  is(el.title, 'x')
+  is([...el.attributes].filter(a => a.name.startsWith(':')).length, 0)
+
+  state.v = 'a'
+  await tick()
+  is(el.value, 'a')
+})

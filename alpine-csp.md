@@ -53,9 +53,9 @@ There is no single right answer. What follows is the honest shape of each choice
 | `Math.max(a, b)` | no | yes |
 | `` `${count} items` `` | no | yes |
 | `x-html` / `:html` | no | yes |
-| Size, min+gzip | 23.0kb | 20.4kb |
+| Size, min+gzip | 23.0kb | 22.9kb |
 
-Sizes measured 2026-09-08 for `@alpinejs/csp` 3.17.2 and sprae 13.9.2; reproduce them with the method in the [comparison](/compare/#methodology).
+Sizes measured 2026-09-08 for `@alpinejs/csp` 3.17.2 and 2026-12-01 for sprae 13.9.6; reproduce them with the method in the [comparison](/compare/#methodology).
 
 ## If you switch
 

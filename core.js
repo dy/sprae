@@ -262,6 +262,9 @@ const sprae = (root = document.body, state, master) => {
         rec?.push(d)
 
         if (apply(el, d)) return rec?.length && record(rec, mel), undefined
+        // the directive just ran and may have dropped a plain attribute before this place (:hidden taking a static
+        // `hidden` off), which shifts the live list under the index: look again from the start, where only plain ones lie
+        i = 0
       } else i++
     }
     if (rec?.length) record(rec, mel)

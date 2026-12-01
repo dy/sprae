@@ -1351,3 +1351,14 @@ test('each: null and missing item fields read safely', async () => {
   await tick()
   is(el.innerHTML, '<x>nil</x><x>nil</x>')
 })
+
+test('each: spread as the source', async () => {
+  let el = h`<p><x :each="item in [...list, ...more]" :text="item"></x></p>`
+  let state = sprae(el, { list: ['a', 'b'], more: ['z'] })
+  await tick()
+  is(el.innerHTML, '<x>a</x><x>b</x><x>z</x>')
+
+  state.list = ['c']
+  await tick()
+  is(el.innerHTML, '<x>c</x><x>z</x>')
+})

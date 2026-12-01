@@ -2,11 +2,13 @@ import { parse } from "../core.js"
 
 /**
  * Creates a setter function for assigning a value to a state path.
+ * The value passes through `_$` in the state: a `_` name is untracked, and it is not a `__` name,
+ * which a sandboxed compiler (jessie) reads as undefined.
  * @param {string} expr - Expression to assign to (e.g., "x" or "refs.el")
  * @returns {(target: Object, value: any) => void} Setter function
  */
-const setter = (expr, _set = parse(`${expr}=__`)) => (target, value) => {
-  target.__ = value; _set(target), delete target.__
+const setter = (expr, _set = parse(`${expr}=_$`)) => (target, value) => {
+  target._$ = value; _set(target), delete target._$
 }
 
 /**

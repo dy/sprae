@@ -255,38 +255,25 @@ const hasSemi = s => {
   return false
 }
 
-// Words that cannot (or must not) become destructuring bindings
-const RESERVED = new Set('true,false,null,undefined,this,typeof,instanceof,in,of,new,void,return,function,class,const,let,var,if,else,for,while,do,switch,case,default,break,continue,try,catch,finally,throw,yield,async,await,delete,with,super,import,export,extends,arguments'.split(','))
-
 // `with(scope)` disables identifier caching for the whole function — every read is a dynamic runtime
 // lookup, on every run of every effect. For gated read-only expressions we compile a destructured
 // prologue instead: identifiers become plain property reads V8 can optimize. Resolution is equivalent —
 // scope `has` always answers true and `get` falls through row → state → globalThis, exactly like `with`.
-// Gates (fall back to `with`): assignments/inc/dec (scope writes need the trap), ternaries/short-circuits
-// (destructuring would read both branches eagerly), templates/regex/semicolons (tokenizer simplicity).
-const destructurable = expr => !/(?<![=!<>])=(?![=>])|\+\+|--|\?(?!\.)|&&|\|\||[;`/]|\bdelete\b/.test(expr)
+// The prologue reads every name once, up front, so it serves only where that equals reading in place: nothing
+// writes to the scope (=, ++), branches (?:, &&, ||, ??, ?.) or defers (=>, a method's body). TOKEN lists what
+// such an expression is made of: whitespace, quoted strings, numbers, spread, member access, names (an object key
+// takes its colon) and operators that only read. Anything else (a template, a regex or division, a non-ASCII name)
+// matches nothing, and the expression compiles under `with`: always right, only slower.
+const TOKEN = /\s+|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\.?\d[\w.]*|\.\.\.|\.\s*[A-Za-z_$][\w$]*|([A-Za-z_$][\w$]*)(\s*:)?|[!=]==?|[<>]=?(?![<>=])|\+(?!\+)|-(?!-)|\)(?!\s*\{)|[([\]{},:*%~^!]/y
 
-// Free identifier candidates: skip strings, property access (after `.`), numeric tails, reserved words,
-// and object keys (`name:` can only be a key — ternaries are gated out). Over-extraction is harmless:
-// the extra name resolves through the same scope chain a `with` lookup would.
-const free = expr => {
-  let names = new Set, i = 0, n = expr.length, last = '', ch, j, k, word
-  while (i < n) {
-    ch = expr[i]
-    if (ch === '"' || ch === "'") { i++; while (i < n && expr[i] !== ch) i += expr[i] === '\\' ? 2 : 1; i++; last = ch; continue }
-    if (/[A-Za-z_$]/.test(ch)) {
-      j = i
-      while (j < n && /[\w$]/.test(expr[j])) j++
-      word = expr.slice(i, j)
-      if (last !== '.' && !/\d/.test(last) && !RESERVED.has(word)) {
-        k = j
-        while (k < n && /\s/.test(expr[k])) k++
-        if (expr[k] !== ':') names.add(word)
-      }
-      i = j; last = word[word.length - 1]; continue
-    }
-    if (!/\s/.test(ch)) last = ch
-    i++
+// Words that are never names of the scope. Any other reserved word fails as a binding, which sends it to `with`.
+const WORDS = new Set('true,false,null,undefined,this,typeof,instanceof,in,new,void'.split(','))
+
+// Names a plain read takes from its scope; nothing, where the expression is not one
+const free = (expr, names = new Set, m) => {
+  for (TOKEN.lastIndex = 0; TOKEN.lastIndex < expr.length;) {
+    if (!(m = TOKEN.exec(expr))) return
+    if (m[1] && !m[2] && !WORDS.has(m[1])) names.add(m[1])
   }
   return names
 }
@@ -301,10 +288,10 @@ use({
     // first-level semicolons - no return
     else if (hasSemi(expr));
     else {
-      if (destructurable(expr)) try {
-        let names = free(expr)
-        return sprae.constructor(`${names.size ? `const{${[...names].join(',')}}=arguments[0];` : ''}return(${expr})`)
-      } catch (e) { } // odd extraction → with-mode
+      let names = free(expr)
+      if (names) try {
+        return sprae.constructor('__', `${names.size ? `const{${[...names].join(',')}}=__;` : ''}return(${expr})`)
+      } catch (e) { } // a reserved word among the names, or `__` itself → with-mode
       expr = `return ${expr}`
     }
     // async expression
