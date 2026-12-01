@@ -1,0 +1,47 @@
+/* Brushed contours track the cursor; a broad diagonal glare stays over the letters. */
+button.metal-sample {
+  --cell: clamp(24px, 6vw, 40px);
+  --gx: calc(24px + 2.5 * var(--cell));
+  --gy: calc(24px + .875 * var(--cell));
+  position: relative; display: inline-flex; gap: 0; padding: 24px;
+  border: 0; border-radius: 3px; background: #080a0e; color: #edf0f5;
+  isolation: isolate; cursor: pointer; opacity: 1;
+}
+.metal-sample::before, .metal-rim {
+  --angle: atan2(calc(var(--x, 124px) - var(--gx)), calc(var(--gy) - var(--y, -80px)));
+  background: repeating-linear-gradient(0deg, #ffffff26 0 .5px, #0000001a .5px 1px, transparent 1px 2.5px),
+    conic-gradient(from var(--angle), #f4f6f9, #b3bac4 55deg, #626974 110deg,
+      #a4acb6 155deg, #e9edf3 185deg, #707783 250deg, #bac2ce 315deg, #f4f6f9);
+}
+.metal-sample::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.metal-letter {
+  --gx: calc(24px + (var(--i) + .5) * var(--cell));
+  --gy: calc(24px + .875 * var(--cell));
+  position: relative; display: block; width: var(--cell); height: calc(var(--cell) * 1.75);
+}
+.metal-rim, .metal-fill { position: absolute; inset: 0; pointer-events: none; mask-size: 100% 100%; mask-repeat: no-repeat; }
+.metal-rim { mask-image: var(--rim); }
+.metal-fill {
+  --fill-x: calc(var(--sx, 124px) - 24px - var(--i) * var(--cell));
+  --fill-y: calc(var(--sy, 28px) - 24px);
+  background: repeating-linear-gradient(0deg, #ffffff18 0 .5px, #0000000d .5px 1px, transparent 1px 2.5px), linear-gradient(145deg, #fff, #edf0f5 48%, #cbd2dc);
+  --glare: calc(var(--fill-x) * sin(120deg) - var(--fill-y) * cos(120deg));
+  mask-image: var(--face),
+    linear-gradient(120deg, transparent calc(var(--glare) - 260px),
+      #0005 calc(var(--glare) - 135px), #000c calc(var(--glare) - 55px), #000 var(--glare),
+      #000b calc(var(--glare) + 80px), transparent calc(var(--glare) + 220px)),
+    linear-gradient(145deg, #00000008, #00000002);
+  mask-composite: intersect, add;
+}
+.metal-sample:focus-visible .metal-fill { opacity: 1; mask-image: var(--face); }
+.metal-sample:focus-visible { outline: 2px solid #a9bacc; outline-offset: 4px; }
+@media (hover: none), (prefers-reduced-motion: reduce) { .metal-fill { opacity: 1; mask-image: var(--face); } }
+@media (forced-colors: active) {
+  button.metal-sample { background: ButtonFace; color: ButtonText; outline: 1px solid ButtonText; }
+  .metal-sample::before, .metal-letter { display: none; }
+  .metal-sample::after { content: 'SPRAE'; font: 700 28px monospace; }
+}

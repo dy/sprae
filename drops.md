@@ -1,8 +1,10 @@
 ---
 title: "HTML examples without a framework"
-description: "36 working examples – modal, tabs, dropdown, sortable table, calculators – each built with HTML attributes only, no build step and no component files."
+description: "37 working examples – modal, tabs, dropdown, sortable table, calculators – each built with HTML attributes only, no build step and no component files."
 permalink: /drops/
 ---
+
+<link rel="stylesheet" href="{{ '/assets/metal.css' | relative_url }}">
 
 <div class="no-toc">
 
@@ -1436,6 +1438,82 @@ Hover me
 {:/nomarkdown}
 </div>
 </div>
+
+
+<div class="drop" data-hidden="tag !== 'all' && tag !== 'interaction'">
+
+### Brushed metal
+
+<div class="drop-row">
+<div class="drop-code">
+
+```html
+<button class="metal-sample" type="button"
+  aria-label="Illuminate SPRAE"
+  :scope="{
+    x: 124, y: -80, sx: 124, sy: 28,
+    move(e) {
+      const r = e.currentTarget.getBoundingClientRect()
+      this.x = e.clientX - r.left
+      this.y = e.clientY - r.top
+      const half = Math.max((r.width - 48) / 2, 1)
+      this.sx = r.width / 2 + half * Math.tanh((this.x - r.width / 2) / half)
+      this.sy = r.height / 2 + 60 * Math.tanh((this.y - r.height / 2) / 240)
+    },
+    mask(c, outline) {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 70'><text x='20' y='55' text-anchor='middle' font-family='monospace' font-size='56' fill='${outline ? 'none' : 'white'}' stroke='${outline ? 'white' : 'none'}' stroke-width='.8'>${c}</text></svg>`
+      return 'url(' + JSON.stringify('data:image/svg+xml,' + encodeURIComponent(svg)) + ')'
+    }
+  }"
+  :onpointerenter="move" :onpointermove="move"
+  :onpointerleave="x = 124; y = -80; sx = 124; sy = 28"
+  :style="{'--x': x+'px', '--y': y+'px', '--sx': sx+'px', '--sy': sy+'px'}">
+  <span class="metal-letter" aria-hidden="true"
+    :each="c, i in 'SPRAE'.split('')"
+    :style="{'--i': i, '--rim': mask(c, true), '--face': mask(c, false)}">
+    <span class="metal-rim"></span>
+    <span class="metal-fill"></span>
+  </span>
+</button>
+```
+
+[metal.css]({{ '/assets/metal.css' | relative_url }})
+
+</div>
+{::nomarkdown}
+<div class="drop-demo demo bg-graph-paper">
+<button class="metal-sample" type="button"
+  aria-label="Illuminate SPRAE"
+  data-scope="{
+    x: 124, y: -80, sx: 124, sy: 28,
+    move(e) {
+      const r = e.currentTarget.getBoundingClientRect()
+      this.x = e.clientX - r.left
+      this.y = e.clientY - r.top
+      const half = Math.max((r.width - 48) / 2, 1)
+      this.sx = r.width / 2 + half * Math.tanh((this.x - r.width / 2) / half)
+      this.sy = r.height / 2 + 60 * Math.tanh((this.y - r.height / 2) / 240)
+    },
+    mask(c, outline) {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 70'><text x='20' y='55' text-anchor='middle' font-family='monospace' font-size='56' fill='${outline ? 'none' : 'white'}' stroke='${outline ? 'white' : 'none'}' stroke-width='.8'>${c}</text></svg>`
+      return 'url(' + JSON.stringify('data:image/svg+xml,' + encodeURIComponent(svg)) + ')'
+    }
+  }"
+  data-onpointerenter="move" data-onpointermove="move"
+  data-onpointerleave="x = 124; y = -80; sx = 124; sy = 28"
+  data-style="{'--x': x+'px', '--y': y+'px', '--sx': sx+'px', '--sy': sy+'px'}">
+  <span class="metal-letter" aria-hidden="true"
+    data-each="c, i in 'SPRAE'.split('')"
+    data-style="{'--i': i, '--rim': mask(c, true), '--face': mask(c, false)}">
+    <span class="metal-rim"></span>
+    <span class="metal-fill"></span>
+  </span>
+</button>
+</div>
+{:/nomarkdown}
+</div>
+</div>
+
 
 
 </div>
